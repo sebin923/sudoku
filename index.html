@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>그린힐링 스도쿠</title>
+<meta name="description" content="잠깐 쉬어가는 숫자 퍼즐. 난이도를 고르고 메모와 힌트를 써서 스도쿠를 풀어보세요.">
+<meta name="theme-color" content="#FCFBF7">
+<meta property="og:type" content="website">
+<meta property="og:title" content="그린힐링 스도쿠">
+<meta property="og:description" content="잠깐 쉬어가는 숫자 퍼즐. 난이도를 고르고 메모와 힌트를 써서 스도쿠를 풀어보세요.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="스도쿠">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%237FAE72'/%3E%3Ccircle cx='38' cy='24' r='18' fill='%23DCE7C8' fill-opacity='.8'/%3E%3C/svg%3E">
+<style>
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0}
+[hidden]{display:none!important}
+
+/* Layout: 한 칼럼 중앙 정렬. 위에서부터 이름 → 난이도/기록 → 판 → 도구 → 숫자 패드.
+   팔레트는 그린힐링 스튜디오 사이트 CSS에서 가져온 값 (숲 초록 #233420, 크림 #F4F1E8, 연한 세이지 #EAF0E3, 테라코타 #b5482e, 앰버 #D98E4B). */
+:root {
+  color-scheme: light;
+  --bg: #FCFBF7;
+  --surface: #FFFFFF;
+  --sage: #F6F9F2;
+  --sage-deep: #E9F1DD;
+  --line: #F0EDE4;
+  --line-strong: #B5CBAB;
+  --fg: #4b6046;
+  --muted: #7d8978;
+  --muted-2: #a9b2a3;
+  --accent: #D6E5C6;
+  --accent-fg: #36502f;
+  --entry: #5f8a54;
+  --amber: #EBBE8F;
+  --amber-soft: #FBF1E6;
+  --bad: #c96a50;
+  --bad-bg: #FBEEE9;
+  --serif: Georgia, "Noto Serif KR", "Times New Roman", serif;
+  --sans: system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "Segoe UI", sans-serif;
+}
+/* 밝고 연한 한 가지 룩으로 고정: 어두운 테마 없이 항상 파스텔 톤. */
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--sans);
+  padding-block: 28px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  min-height: 100vh;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible { outline: 3px solid var(--amber); outline-offset: 2px; }
+
+.app { max-width: 480px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+
+header { display: flex; align-items: center; gap: 12px; }
+.blob {
+  width: 38px; height: 38px; border-radius: 50%; flex: none;
+  background: radial-gradient(circle at 65% 30%, #DCE7C8, #7FAE72 70%);
+}
+h1 { font-family: var(--serif); font-size: 24px; font-weight: 700; margin: 0; letter-spacing: -0.01em; }
+.sub { font-size: 12px; color: var(--muted); margin: 2px 0 0; }
+
+.bar { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: center; justify-content: space-between; }
+.tabs { display: flex; gap: 4px; background: var(--sage); border-radius: 999px; padding: 4px; }
+.tab {
+  border: 0; background: transparent; padding: 7px 14px; border-radius: 999px;
+  font-size: 13px; color: var(--muted); transition: background .15s, color .15s;
+}
+.tab[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); font-weight: 700; }
+.stats { display: flex; gap: 14px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.stats b { color: var(--fg); font-weight: 700; }
+
+.board-wrap { position: relative; container-type: inline-size; }
+.board {
+  display: grid; grid-template-columns: repeat(9, 1fr);
+  border: 2px solid var(--line-strong); border-radius: 6px; overflow: hidden;
+  background: var(--surface);
+  user-select: none; -webkit-user-select: none;
+}
+.cell {
+  position: relative; aspect-ratio: 1; padding: 0; border: 0; background: var(--surface);
+  border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 5.8cqw; font-variant-numeric: tabular-nums; line-height: 1;
+  border-radius: 0;
+}
+.cell.bR { border-right: 2px solid var(--line-strong); }
+.cell.bB { border-bottom: 2px solid var(--line-strong); }
+.cell.cR { border-right: 0; }
+.cell.cB { border-bottom: 0; }
+.cell.peer { background: var(--sage); }
+.cell.same { background: var(--sage-deep); }
+.cell.sel { background: var(--amber-soft); box-shadow: inset 0 0 0 2px var(--amber); z-index: 1; }
+.cell.given { font-weight: 700; color: var(--fg); }
+.cell.entry { color: var(--entry); font-weight: 500; }
+.cell.bad { color: var(--bad); background: var(--bad-bg); }
+.cell.bad.sel { background: var(--bad-bg); }
+.notes {
+  position: absolute; inset: 0; display: grid; grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr); padding: 1.2cqw; font-size: 2.3cqw; color: var(--muted); font-weight: 500;
+}
+.notes span { display: flex; align-items: center; justify-content: center; }
+
+.tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.tool {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+  padding: 10px 4px; font-size: 12px; color: var(--muted);
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+}
+.tool svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tool:hover { border-color: var(--muted-2); }
+.tool[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.tool:disabled { opacity: .45; cursor: default; }
+
+.pad { display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; }
+.num {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+  padding: 8px 0 6px; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  font-family: var(--serif); font-size: clamp(18px, 6vw, 26px); line-height: 1;
+}
+.num small { font-family: var(--sans); font-size: 10px; color: var(--muted-2); font-variant-numeric: tabular-nums; }
+.num:hover { border-color: var(--muted-2); background: var(--sage); }
+.num:disabled { opacity: .3; cursor: default; background: var(--surface); }
+
+.foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.primary {
+  background: var(--accent); color: var(--accent-fg); border: 0; border-radius: 6px;
+  padding: 11px 20px; font-size: 14px; font-weight: 700;
+}
+.primary:hover { filter: brightness(1.1); }
+.best { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.help { font-size: 12px; color: var(--muted-2); line-height: 1.6; margin: 0; }
+
+.done {
+  position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 92%, transparent);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center;
+  border-radius: 6px; padding: 20px; z-index: 5;
+}
+.done h2 { font-family: var(--serif); font-size: 28px; margin: 0; }
+.done p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
+
+@media (max-width: 380px) {
+  h1 { font-size: 21px; }
+  .tab { padding: 7px 11px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="blob" aria-hidden="true"></div>
+    <div>
+      <h1>그린힐링 스도쿠</h1>
+      <p class="sub">잠깐 쉬어가는 숫자 퍼즐</p>
+    </div>
+  </header>
+
+  <div class="bar">
+    <div class="tabs" role="group" aria-label="난이도">
+      <button class="tab" data-level="easy" aria-pressed="false">쉬움</button>
+      <button class="tab" data-level="medium" aria-pressed="true">보통</button>
+      <button class="tab" data-level="hard" aria-pressed="false">어려움</button>
+    </div>
+    <div class="stats" aria-live="off">
+      <span>시간 <b id="time">00:00</b></span>
+      <span>실수 <b id="miss">0</b></span>
+    </div>
+  </div>
+
+  <div class="board-wrap">
+    <div class="board" id="board" role="grid" aria-label="스도쿠 판"></div>
+    <div class="done" id="done" hidden>
+      <h2>완성했어요</h2>
+      <p id="doneText"></p>
+      <button class="primary" id="again">새 퍼즐</button>
+    </div>
+  </div>
+
+  <div class="tools">
+    <button class="tool" id="undo" aria-label="되돌리기">
+      <svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>되돌리기
+    </button>
+    <button class="tool" id="erase" aria-label="지우기">
+      <svg viewBox="0 0 24 24"><path d="M20 20H9L4 15a2 2 0 0 1 0-3l8-8a2 2 0 0 1 3 0l5 5a2 2 0 0 1 0 3l-7 8"/><path d="m8 8 8 8"/></svg>지우기
+    </button>
+    <button class="tool" id="notes" aria-pressed="false" aria-label="메모 모드">
+      <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>메모 <span id="notesState">끔</span></span>
+    </button>
+    <button class="tool" id="hint" aria-label="힌트">
+      <svg viewBox="0 0 24 24"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2Z"/></svg>힌트
+    </button>
+  </div>
+
+  <div class="pad" id="pad"></div>
+
+  <div class="foot">
+    <button class="primary" id="newGame">새 퍼즐</button>
+    <span class="best" id="best"></span>
+  </div>
+
+  <p class="help">키보드: 숫자 1~9 입력, 방향키 이동, Backspace 지우기, N 메모 전환, Ctrl+Z 되돌리기. 숫자를 누르면 같은 숫자가 진한 초록으로 표시돼요.</p>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- 퍼즐 생성 ---------- */
+  var CLUES = { easy: 42, medium: 34, hard: 28 };
+  var LEVEL_NAME = { easy: "쉬움", medium: "보통", hard: "어려움" };
+
+  function popcount(m) { var n = 0; while (m) { m &= m - 1; n++; } return n; }
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function boxOf(i) { return Math.floor(i / 27) * 3 + Math.floor((i % 9) / 3); }
+
+  /* 해의 개수를 limit까지 센다. 후보가 가장 적은 칸부터 채운다. */
+  function solve(grid, limit, randomOrder, keepFirst) {
+    var rows = new Array(9).fill(0), cols = new Array(9).fill(0), boxes = new Array(9).fill(0);
+    var g = grid.slice(), count = 0, first = null, i, bit;
+    for (i = 0; i < 81; i++) if (g[i]) {
+      bit = 1 << g[i]; rows[Math.floor(i / 9)] |= bit; cols[i % 9] |= bit; boxes[boxOf(i)] |= bit;
+    }
+    function rec() {
+      var best = -1, bestMask = 0, bestN = 10, k, mask, n;
+      for (k = 0; k < 81; k++) {
+        if (g[k]) continue;
+        mask = ~(rows[Math.floor(k / 9)] | cols[k % 9] | boxes[boxOf(k)]) & 0x3FE;
+        n = popcount(mask);
+        if (n === 0) return;
+        if (n < bestN) { best = k; bestMask = mask; bestN = n; if (n === 1) break; }
+      }
+      if (best === -1) { count++; if (keepFirst && !first) first = g.slice(); return; }
+      var digits = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+      if (randomOrder) shuffle(digits);
+      var r = Math.floor(best / 9), c = best % 9, b = boxOf(best);
+      for (var x = 0; x < 9; x++) {
+        var d = digits[x], bt = 1 << d;
+        if (!(bestMask & bt)) continue;
+        g[best] = d; rows[r] |= bt; cols[c] |= bt; boxes[b] |= bt;
+        rec();
+        g[best] = 0; rows[r] &= ~bt; cols[c] &= ~bt; boxes[b] &= ~bt;
+        if (count >= limit) return;
+      }
+    }
+    rec();
+    return keepFirst ? first : count;
+  }
+
+  function generate(level) {
+    var solution = solve(new Array(81).fill(0), 1, true, true);
+    var puzzle = solution.slice(), order = shuffle(Array.from({ length: 81 }, function (_, i) { return i; }));
+    var clues = 81, target = CLUES[level];
+    for (var k = 0; k < order.length && clues > target; k++) {
+      var p = order[k], keep = puzzle[p];
+      puzzle[p] = 0;
+      if (solve(puzzle, 2, false, false) !== 1) puzzle[p] = keep; else clues--;
+    }
+    return { puzzle: puzzle, solution: solution };
+  }
+
+  /* ---------- 상태 ---------- */
+  var S = {
+    level: "medium", puzzle: [], solution: [], vals: [], notes: [], given: [],
+    sel: -1, noteMode: false, history: [], mistakes: 0, hints: 0,
+    seconds: 0, finished: false, timer: null
+  };
+
+  var boardEl = document.getElementById("board");
+  var padEl = document.getElementById("pad");
+  var cells = [];
+
+  function store(key, val) { try { localStorage.setItem(key, val); } catch (e) {} }
+  function load(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+
+  /* ---------- 판 만들기 ---------- */
+  function buildBoard() {
+    boardEl.innerHTML = "";
+    cells = [];
+    for (var i = 0; i < 81; i++) {
+      var b = document.createElement("button");
+      var r = Math.floor(i / 9), c = i % 9;
+      b.className = "cell" + (c % 3 === 2 && c !== 8 ? " bR" : "") + (r % 3 === 2 && r !== 8 ? " bB" : "") +
+        (c === 8 ? " cR" : "") + (r === 8 ? " cB" : "");
+      b.type = "button";
+      b.setAttribute("role", "gridcell");
+      b.dataset.i = i;
+      boardEl.appendChild(b);
+      cells.push(b);
+    }
+    for (var d = 1; d <= 9; d++) {
+      var n = document.createElement("button");
+      n.type = "button"; n.className = "num"; n.dataset.d = d;
+      n.innerHTML = d + "<small></small>";
+      padEl.appendChild(n);
+    }
+  }
+
+  function peers(i, j) {
+    return Math.floor(i / 9) === Math.floor(j / 9) || i % 9 === j % 9 || boxOf(i) === boxOf(j);
+  }
+  function hasConflict(i) {
+    var v = S.vals[i];
+    if (!v) return false;
+    for (var j = 0; j < 81; j++) if (j !== i && S.vals[j] === v && peers(i, j)) return true;
+    return false;
+  }
+
+  /* ---------- 그리기 ---------- */
+  function render() {
+    var selVal = S.sel >= 0 ? S.vals[S.sel] : 0;
+    var counts = new Array(10).fill(0);
+    for (var i = 0; i < 81; i++) {
+      var el = cells[i], v = S.vals[i], cls = [];
+      if (v) counts[v]++;
+      if (S.sel >= 0) {
+        if (i === S.sel) cls.push("sel");
+        else if (selVal && v === selVal) cls.push("same");
+        else if (peers(S.sel, i)) cls.push("peer");
+      }
+      if (S.given[i]) cls.push("given"); else if (v) cls.push("entry");
+      if (v && hasConflict(i)) cls.push("bad");
+      el.className = el.className.replace(/\b(peer|same|sel|given|entry|bad)\b/g, "").replace(/\s+/g, " ").trim() +
+        (cls.length ? " " + cls.join(" ") : "");
+      if (v) {
+        el.textContent = v;
+      } else if (S.notes[i]) {
+        var h = '<div class="notes">';
+        for (var d = 1; d <= 9; d++) h += "<span>" + ((S.notes[i] >> d) & 1 ? d : "") + "</span>";
+        el.innerHTML = h + "</div>";
+      } else {
+        el.textContent = "";
+      }
+      el.setAttribute("aria-label", (Math.floor(i / 9) + 1) + "행 " + (i % 9 + 1) + "열 " + (v ? v : "비어 있음"));
+    }
+    var nums = padEl.children;
+    for (var k = 0; k < 9; k++) {
+      var left = 9 - counts[k + 1];
+      nums[k].querySelector("small").textContent = left > 0 ? left : "";
+      nums[k].disabled = left <= 0 || S.finished;
+    }
+    document.getElementById("miss").textContent = S.mistakes;
+    document.getElementById("undo").disabled = !S.history.length || S.finished;
+    document.getElementById("hint").disabled = S.finished;
+    document.getElementById("erase").disabled = S.finished;
+    var nb = document.getElementById("notes");
+    nb.setAttribute("aria-pressed", S.noteMode ? "true" : "false");
+    document.getElementById("notesState").textContent = S.noteMode ? "켬" : "끔";
+    saveGame();
+  }
+
+  function fmt(s) {
+    var m = Math.floor(s / 60), r = s % 60;
+    return (m < 10 ? "0" : "") + m + ":" + (r < 10 ? "0" : "") + r;
+  }
+  function showBest() {
+    var b = load("gh-sudoku-best-" + S.level);
+    document.getElementById("best").textContent = LEVEL_NAME[S.level] + " 최고 기록 " + (b ? fmt(parseInt(b, 10)) : "-");
+  }
+
+  /* ---------- 동작 ---------- */
+  function pushHistory() {
+    S.history.push({ vals: S.vals.slice(), notes: S.notes.slice(), mistakes: S.mistakes });
+    if (S.history.length > 200) S.history.shift();
+  }
+
+  function place(d) {
+    if (S.finished || S.sel < 0 || S.given[S.sel]) return;
+    var i = S.sel;
+    if (S.noteMode) {
+      if (S.vals[i]) return;
+      pushHistory();
+      S.notes[i] ^= (1 << d);
+    } else {
+      if (S.vals[i] === d) return;
+      pushHistory();
+      S.vals[i] = d;
+      S.notes[i] = 0;
+      if (S.solution[i] !== d) S.mistakes++;
+      for (var j = 0; j < 81; j++) if (peers(i, j)) S.notes[j] &= ~(1 << d);
+    }
+    render();
+    checkDone();
+  }
+
+  function erase() {
+    if (S.finished || S.sel < 0 || S.given[S.sel]) return;
+    if (!S.vals[S.sel] && !S.notes[S.sel]) return;
+    pushHistory();
+    S.vals[S.sel] = 0; S.notes[S.sel] = 0;
+    render();
+  }
+
+  function undo() {
+    if (S.finished || !S.history.length) return;
+    var h = S.history.pop();
+    S.vals = h.vals; S.notes = h.notes; S.mistakes = h.mistakes;
+    render();
+  }
+
+  function hint() {
+    if (S.finished) return;
+    var target = -1;
+    if (S.sel >= 0 && !S.given[S.sel] && S.vals[S.sel] !== S.solution[S.sel]) target = S.sel;
+    else {
+      var open = [];
+      for (var i = 0; i < 81; i++) if (S.vals[i] !== S.solution[i]) open.push(i);
+      if (!open.length) return;
+      target = open[Math.floor(Math.random() * open.length)];
+    }
+    pushHistory();
+    S.sel = target;
+    S.vals[target] = S.solution[target];
+    S.notes[target] = 0;
+    S.hints++;
+    for (var j = 0; j < 81; j++) if (peers(target, j)) S.notes[j] &= ~(1 << S.solution[target]);
+    render();
+    checkDone();
+  }
+
+  function checkDone() {
+    for (var i = 0; i < 81; i++) if (S.vals[i] !== S.solution[i]) return;
+    S.finished = true;
+    clearInterval(S.timer);
+    var key = "gh-sudoku-best-" + S.level, prev = load(key), isBest = false;
+    if (S.hints === 0 && (!prev || S.seconds < parseInt(prev, 10))) { store(key, String(S.seconds)); isBest = true; }
+    document.getElementById("doneText").innerHTML =
+      LEVEL_NAME[S.level] + " 난이도를 " + fmt(S.seconds) + "에 풀었어요.<br>실수 " + S.mistakes + "번, 힌트 " + S.hints + "번" +
+      (isBest ? "<br><b>새 최고 기록이에요.</b>" : "");
+    document.getElementById("done").hidden = false;
+    showBest();
+    render();
+  }
+
+  function startTimer() {
+    clearInterval(S.timer);
+    S.timer = setInterval(function () {
+      if (document.hidden || S.finished) return;
+      S.seconds++;
+      document.getElementById("time").textContent = fmt(S.seconds);
+      if (S.seconds % 5 === 0) saveGame();
+    }, 1000);
+  }
+
+  function newGame(level) {
+    if (level) S.level = level;
+    var g = generate(S.level);
+    S.puzzle = g.puzzle; S.solution = g.solution;
+    S.vals = g.puzzle.slice();
+    S.given = g.puzzle.map(function (v) { return v !== 0; });
+    S.notes = new Array(81).fill(0);
+    S.history = []; S.mistakes = 0; S.hints = 0; S.seconds = 0; S.finished = false;
+    S.sel = S.given.indexOf(false);
+    document.getElementById("time").textContent = "00:00";
+    document.getElementById("done").hidden = true;
+    var tabs = document.querySelectorAll(".tab");
+    for (var t = 0; t < tabs.length; t++) tabs[t].setAttribute("aria-pressed", tabs[t].dataset.level === S.level ? "true" : "false");
+    store("gh-sudoku-level", S.level);
+    showBest();
+    render();
+    startTimer();
+  }
+
+  /* ---------- 진행 상황 저장 / 이어하기 ---------- */
+  var SAVE_KEY = "gh-sudoku-game";
+
+  function saveGame() {
+    if (S.finished) { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} return; }
+    store(SAVE_KEY, JSON.stringify({
+      level: S.level, puzzle: S.puzzle, solution: S.solution, vals: S.vals, notes: S.notes,
+      mistakes: S.mistakes, hints: S.hints, seconds: S.seconds
+    }));
+  }
+
+  function resumeGame() {
+    var raw = load(SAVE_KEY);
+    if (!raw) return false;
+    try {
+      var d = JSON.parse(raw);
+      var ok = d && CLUES[d.level] && ["puzzle", "solution", "vals", "notes"].every(function (k) {
+        return Array.isArray(d[k]) && d[k].length === 81;
+      });
+      if (!ok) return false;
+      S.level = d.level; S.puzzle = d.puzzle; S.solution = d.solution; S.vals = d.vals; S.notes = d.notes;
+      S.given = d.puzzle.map(function (v) { return v !== 0; });
+      S.history = []; S.mistakes = d.mistakes | 0; S.hints = d.hints | 0; S.seconds = d.seconds | 0;
+      S.finished = false;
+      S.sel = S.given.indexOf(false);
+      document.getElementById("time").textContent = fmt(S.seconds);
+      document.getElementById("done").hidden = true;
+      var tabs = document.querySelectorAll(".tab");
+      for (var t = 0; t < tabs.length; t++) tabs[t].setAttribute("aria-pressed", tabs[t].dataset.level === S.level ? "true" : "false");
+      showBest();
+      render();
+      startTimer();
+      return true;
+    } catch (e) { return false; }
+  }
+
+  /* ---------- 이벤트 ---------- */
+  boardEl.addEventListener("click", function (e) {
+    var t = e.target.closest(".cell");
+    if (!t) return;
+    S.sel = parseInt(t.dataset.i, 10);
+    render();
+  });
+  padEl.addEventListener("click", function (e) {
+    var t = e.target.closest(".num");
+    if (t) place(parseInt(t.dataset.d, 10));
+  });
+  document.querySelector(".tabs").addEventListener("click", function (e) {
+    var t = e.target.closest(".tab");
+    if (t && t.dataset.level !== S.level) newGame(t.dataset.level);
+  });
+  document.getElementById("undo").addEventListener("click", undo);
+  document.getElementById("erase").addEventListener("click", erase);
+  document.getElementById("hint").addEventListener("click", hint);
+  document.getElementById("notes").addEventListener("click", function () { S.noteMode = !S.noteMode; render(); });
+  document.getElementById("newGame").addEventListener("click", function () { newGame(); });
+  document.getElementById("again").addEventListener("click", function () { newGame(); });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.ctrlKey || e.metaKey) {
+      if (e.key.toLowerCase() === "z") { e.preventDefault(); undo(); }
+      return;
+    }
+    if (e.key >= "1" && e.key <= "9") { place(parseInt(e.key, 10)); return; }
+    if (e.key === "Backspace" || e.key === "Delete" || e.key === "0") { e.preventDefault(); erase(); return; }
+    if (e.key === "n" || e.key === "N" || e.key === "ㅜ") { S.noteMode = !S.noteMode; render(); return; }
+    var move = { ArrowUp: -9, ArrowDown: 9, ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (move && S.sel >= 0) {
+      e.preventDefault();
+      var r = Math.floor(S.sel / 9), c = S.sel % 9;
+      if (e.key === "ArrowUp") r = Math.max(0, r - 1);
+      if (e.key === "ArrowDown") r = Math.min(8, r + 1);
+      if (e.key === "ArrowLeft") c = Math.max(0, c - 1);
+      if (e.key === "ArrowRight") c = Math.min(8, c + 1);
+      S.sel = r * 9 + c;
+      render();
+    }
+  });
+
+  window.addEventListener("pagehide", saveGame);
+  document.addEventListener("visibilitychange", function () { if (document.hidden) saveGame(); });
+
+  buildBoard();
+  if (!resumeGame()) {
+    var saved = load("gh-sudoku-level");
+    newGame(CLUES[saved] ? saved : "medium");
+  }
+})();
+</script>
+<script>
+if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+}
+</script>
+</body>
+</html>
